@@ -1,0 +1,125 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Personal single-owner Roleplay AI Studio web app.
+// Authentication: Firebase Auth with Google Sign-In (verified email).
+//
+// Collection: users/{userId}/rp_data/{docId}
+// Document ID patterns:
+//   - global_meta / global_meta_backup
+//   - mem_{charId} / mem_{charId}__{sessionId}
+//   - chat_meta_{charId} / chat_meta_{charId}__{sessionId}
+// Fields:
+//   - Dynamic nested maps/arrays depending on doc type:
+//     - global_meta*: userProfile, settings, characters, activeCharId,
+//                     styleTags, cardStyles, updatedAt (number)
+//     - mem_*: memory, lorebook (optional), updatedAt (number)
+//     - chat_meta_*: totalChunks, totalMessages, currentScene, currentStatus,
+//                    turnCounter, elsewhereTurnCounter, updatedAt (number)
+//   - Constraints:
+//     - Maximum 30 top-level keys per document
+//     - updatedAt, if present, must be a number
+//
+// Collection: users/{userId}/rp_chats/{chunkId}
+// Document ID: chunk identifier
+// Fields:
+//   - chunkIndex: int (required, >= 0) - sequential chunk index
+//   - messages: list (required, max 50 items) - array of message maps
+//   - No additional top-level fields allowed
+//
+// All other collections and documents are denied by default.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated via Firebase Auth
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns this userId namespace
+    // and has a verified email address.
+    function isOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        // Optional single-owner email lock — uncomment and set your Google email
+        // to restrict the entire database to a single account:
+        // && request.auth.token.email == 'YOUR_EMAIL@gmail.com'
+      ;
+    }
+
+    // Validate that a list has at most maxSize elements
+    function isValidList(list, maxSize) {
+      return list is list && list.size() <= maxSize;
+    }
+
+    // Validate that a document has all required top-level fields
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate that a document has only the allowed top-level fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators (used in BOTH create and update)
+    // ===============================================================
+
+    // Dynamic user-editable documents in rp_data.
+    // Keeps nested fields flexible while bounding key count and typing updatedAt.
+    function isValidRpData(data) {
+      return data is map
+        && data.keys().size() <= 30
+        && (!('updatedAt' in data) || data.updatedAt is number);
+    }
+
+    // Chat message chunk documents in rp_chats.
+    // Enforces strict schema, non-negative integer chunkIndex, and <= 50 messages.
+    function isValidChatChunk(data) {
+      return data is map
+        && hasOnlyAllowedFields(data, ['chunkIndex', 'messages'])
+        && hasRequiredFields(data, ['chunkIndex', 'messages'])
+        && data.chunkIndex is int
+        && data.chunkIndex >= 0
+        && isValidList(data.messages, 50);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Dynamic app state, character memory, lorebooks, and chat metadata
+      match /rp_data/{docId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidRpData(request.resource.data);
+        allow update: if isOwner(userId) && isValidRpData(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      // Chunked chat message history (up to 50 messages per chunk)
+      match /rp_chats/{chunkId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidChatChunk(request.resource.data);
+        allow update: if isOwner(userId) && isValidChatChunk(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
