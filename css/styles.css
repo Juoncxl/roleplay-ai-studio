@@ -1,0 +1,73 @@
+/* ป้องกันการซูมอัตโนมัติบน iPhone และบังคับขนาดตัวอักษร >= 16px ในช่องกรอก */
+input, textarea, select {
+    font-size: 16px !important;
+    max-width: 100%;
+}
+
+html, body {
+    height: 100%;
+    height: 100dvh;
+    max-width: 100vw;
+    overflow-x: hidden;
+    background-color: #020617;
+    color: #f8fafc;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Safe area helpers สำหรับโหมด PWA บนมือถือ */
+.safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom {
+    padding-bottom: max(0.625rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* ปรับแต่ง Scrollbar ให้สะอาดตาในโหมดมืด */
+::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 9999px;
+}
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+/* จัดรูปแบบข้อความโรลเพลย์ให้อ่านง่าย แยกบทพูดกับคำบรรยายชัดเจน */
+.rp-msg-body {
+    line-height: 1.75;
+}
+.rp-msg-body.is-model {
+    color: #94a3b8; /* สีคำบรรยายนุ่มตา ไม่แย่งซีนบทพูด */
+}
+.rp-dialogue {
+    color: #ffffff; /* บทพูดใน "..." หรือ “...” สว่างคมชัด */
+    font-weight: 500;
+}
+.rp-action {
+    font-style: italic;
+    color: #94a3b8;
+}
+.rp-para {
+    margin-bottom: 0.75rem;
+}
+.rp-para:last-child {
+    margin-bottom: 0;
+}
+.rp-ooc {
+    display: inline-block;
+    background-color: rgba(245, 158, 11, 0.15);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    color: #fbbf24;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.9em;
+    margin: 2px 0;
+}
