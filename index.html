@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="RP Studio">
+    <title>Roleplay AI Studio</title>
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg">
+    <link rel="apple-touch-icon" href="./icons/icon-192.svg">
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลดฟอนต์ภาษาไทย Sarabun และ Prompt -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&family=Sarabun:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'],
+                        display: ['Prompt', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+    <link rel="stylesheet" href="./css/styles.css">
+    <!-- สไตล์แบบแยกขอบเขตอัตโนมัติสำหรับแท็กในเนื้อเรื่องและการ์ดสถานะ -->
+    <style id="dynamic-scoped-styles"></style>
+</head>
+<body class="h-full w-full overflow-hidden flex flex-col bg-slate-950 text-slate-100 select-none sm:select-auto">
+
+    <!-- แถบหัวข้อด้านบน (Mobile & Desktop) -->
+    <header class="h-14 bg-slate-900 border-b border-slate-800 px-3 flex items-center justify-between gap-2 shrink-0 z-20 safe-top">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+            <!-- ปุ่มเปิดลิ้นชักซ้าย (ตัวละคร) บนมือถือ -->
+            <button id="btn-open-left" type="button" class="lg:hidden px-3 py-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 rounded-xl text-sm font-medium text-indigo-300 flex items-center gap-1.5 shrink-0 transition">
+                <span>👥 ตัวละคร</span>
+            </button>
+            <div class="flex items-center gap-2.5 ml-1 min-w-0 flex-1">
+                <img id="header-char-avatar" src="https://placehold.co/100x100/1e293b/94a3b8?text=AI" alt="Avatar" class="w-9 h-9 rounded-full object-cover border border-slate-700 hidden shrink-0">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <h1 id="header-char-name" class="font-display font-semibold text-base text-slate-100 leading-tight truncate">กำลังโหลดระบบ...</h1>
+                        <span id="header-status-text" class="text-[11px] text-slate-400 truncate hidden sm:inline">กำลังเตรียมข้อมูล...</span>
+                    </div>
+                    <p id="header-char-tagline" class="text-xs text-indigo-300/90 truncate">กำลังเตรียมข้อมูล...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+            <!-- ปุ่มสถานะซิงก์คลาวด์ / ล็อกอิน Google -->
+            <button id="btn-header-auth" type="button" title="สถานะการเก็บข้อมูลและการซิงก์คลาวด์" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-medium shrink-0 transition">
+                💾 ในเครื่อง
+            </button>
+            <!-- ปุ่มเปิดลิ้นชักขวา (โปรไฟล์/ความจำ/ตั้งค่า) บนมือถือ -->
+            <button id="btn-open-right" type="button" class="lg:hidden px-3 py-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 rounded-xl text-sm font-medium text-emerald-300 flex items-center gap-1.5 transition">
+                <span>⚙️ โปรไฟล์</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- พื้นที่ทำงานหลัก 3 คอลัมน์ -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- ฉากหลังมืดสำหรับลิ้นชักบนมือถือ -->
+        <div id="drawer-backdrop" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden backdrop-blur-xs"></div>
+
+        <!-- ==================== ด้านซ้าย: รายชื่อตัวละคร ==================== -->
+        <aside id="left-drawer" class="fixed inset-y-0 left-0 w-[85vw] max-w-[300px] lg:w-72 bg-slate-900 border-r border-slate-800 z-40 transform -translate-x-full lg:translate-x-0 lg:static flex flex-col overflow-x-hidden transition-transform duration-200 ease-out">
+            <div class="p-3 border-b border-slate-800 flex items-center justify-between shrink-0">
+                <span class="font-display font-semibold text-slate-200">รายชื่อตัวละคร</span>
+                <button id="btn-close-left" type="button" class="lg:hidden p-2 text-slate-400 hover:text-white rounded-lg">✕</button>
+            </div>
+            
+            <div class="p-3">
+                <button id="btn-new-char" type="button" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-medium rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                    <span>+ สร้างตัวละคร</span>
+                </button>
+            </div>
+
+            <div id="char-list" class="flex-1 overflow-y-auto px-3 pb-4 space-y-2">
+                <!-- รายการตัวละครจะถูกเติมที่นี่ -->
+            </div>
+
+            <!-- รายการห้องแชทของตัวละครที่กำลังเลือกอยู่ -->
+            <div id="drawer-sessions-panel" class="border-t border-slate-800 bg-slate-950/60 p-3 space-y-2 shrink-0 max-h-[42%] flex flex-col safe-bottom">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-display font-semibold text-xs text-indigo-300 truncate">💬 ห้องแชทของตัวละครนี้</span>
+                    <button id="btn-new-session-drawer" type="button" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-[11px] font-medium rounded-lg shrink-0 transition">
+                        + เริ่มแชทใหม่
+                    </button>
+                </div>
+                <div id="session-list-drawer" class="overflow-y-auto space-y-1.5 pr-0.5">
+                    <!-- รายการห้องแชทจะถูกเติมที่นี่ -->
+                </div>
+            </div>
+        </aside>
+
+        <!-- ==================== ตรงกลาง: พื้นที่แชท ==================== -->
+        <main class="flex-1 flex flex-col bg-slate-950 min-w-0 relative">
+            <!-- กล่องแสดงข้อความผิดพลาด -->
+            <div id="error-banner" class="hidden bg-red-950/95 border-b border-red-700 px-4 py-3 text-sm text-red-200 flex items-start justify-between gap-3 z-10">
+                <div class="flex-1 min-w-0">
+                    <p id="error-banner-title" class="font-semibold text-red-300">เกิดข้อผิดพลาดในการเชื่อมต่อ AI</p>
+                    <p id="error-banner-msg" class="text-xs mt-1 break-words font-mono"></p>
+                </div>
+                <button id="btn-close-error" type="button" class="px-2.5 py-1 bg-red-900 hover:bg-red-800 rounded-lg text-xs shrink-0">ปิด</button>
+            </div>
+
+            <!-- แถบสถานะข้อมูล Context และแถบวัดความจุความจำด้านบน -->
+            <div id="context-info-bar" class="bg-slate-900/80 border-b border-slate-800/80 px-3 py-1.5 text-[11px] text-slate-400 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span id="context-stats-text" class="truncate">พร้อมสนทนา</span>
+                    <div id="header-mem-gauge-wrap" class="hidden sm:flex items-center gap-1.5 shrink-0 bg-slate-950/80 border border-slate-800 px-2 py-0.5 rounded-full">
+                        <div class="w-14 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="header-mem-gauge-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <span id="header-mem-gauge-text" class="text-[10px] font-medium text-emerald-300">0%</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button id="btn-open-sessions" type="button" title="สลับห้องแชทหรือเริ่มแชทใหม่" class="px-2.5 py-1 bg-indigo-950/90 hover:bg-indigo-900 active:bg-indigo-800 text-indigo-200 border border-indigo-700/70 rounded-lg text-[11px] font-medium flex items-center gap-1.5 transition">
+                        <span>💬 ห้องแชท</span>
+                        <span id="header-session-badge" class="px-1.5 py-0.2 bg-indigo-600 text-white rounded-full text-[10px] leading-tight">1</span>
+                    </button>
+                    <button id="btn-skip-stream" type="button" class="hidden text-indigo-400 hover:text-indigo-300 underline font-medium shrink-0">แสดงข้อความทั้งหมดทันที</button>
+                </div>
+            </div>
+
+            <!-- พื้นที่แสดงรายการข้อความแชท -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 select-text">
+                <!-- ข้อความแชทจะถูกแสดงที่นี่ -->
+            </div>
+
+            <!-- ปุ่มเริ่มด้วยข้อความทักทาย (แสดงเมื่อแชทว่าง) -->
+            <div id="empty-chat-prompt" class="hidden flex-col items-center justify-center p-6 text-center my-auto">
+                <div class="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center mb-3 text-2xl">💬</div>
+                <p class="text-slate-300 font-medium mb-1">ยังไม่มีประวัติการสนทนา</p>
+                <p class="text-slate-500 text-sm mb-4">คุณสามารถพิมพ์เริ่มเรื่องเอง หรือให้ตัวละครเริ่มทักทายก่อนก็ได้</p>
+                <button id="btn-start-greeting" type="button" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-medium rounded-xl shadow transition">
+                    ✨ เริ่มด้วยข้อความทักทาย
+                </button>
+            </div>
+
+            <!-- หน้าจอเมื่อยังไม่มีตัวละครเลย -->
+            <div id="no-character-prompt" class="hidden flex-col items-center justify-center p-6 text-center my-auto">
+                <div class="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center mb-3 text-2xl">👤</div>
+                <p class="text-slate-200 font-medium mb-1">ยังไม่มีตัวละคร</p>
+                <p class="text-slate-400 text-sm mb-4">สร้างตัวละครใหม่เพื่อเริ่มเล่นโรลเพลย์</p>
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <button id="btn-empty-create-char" type="button" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-medium rounded-xl shadow transition">
+                        + สร้างตัวละครใหม่
+                    </button>
+                    <button id="btn-empty-load-sample" type="button" class="px-4 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-sm font-medium rounded-xl transition">
+                        ✨ โหลดตัวละครตัวอย่าง
+                    </button>
+                </div>
+            </div>
+
+            <!-- แถบเตือนสีส้มค้างเหนือช่องพิมพ์เมื่อสรุปบทพัง -->
+            <div id="summary-error-banner" class="hidden bg-amber-950/95 border-t border-amber-600/80 px-3 py-2.5 text-xs text-amber-200 flex items-center justify-between gap-2 shrink-0">
+                <div class="min-w-0 flex-1">
+                    <p class="font-semibold text-amber-300">⚠️ สรุปบทอัตโนมัติไม่สำเร็จ</p>
+                    <p id="summary-error-reason" class="text-[11px] text-amber-200/90 truncate">สาเหตุ: -</p>
+                </div>
+                <button id="btn-banner-summarize-now" type="button" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-slate-950 font-semibold rounded-lg shrink-0 transition">
+                    สรุปตอนนี้
+                </button>
+            </div>
+
+            <!-- แถบช่องพิมพ์ข้อความด้านล่าง -->
+            <div class="p-2.5 sm:p-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] bg-slate-900 border-t border-slate-800 shrink-0">
+                <div class="max-w-3xl mx-auto flex items-end gap-2">
+                    <textarea id="chat-input" rows="1" placeholder="พิมพ์ข้อความ... (*การกระทำ* หรือ (OOC: ...))" class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-slate-100 placeholder-slate-400 focus:border-indigo-500 focus:outline-none resize-none max-h-36 leading-relaxed"></textarea>
+                    <button id="btn-send-msg" type="button" class="px-4 py-2.5 min-h-[44px] bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 disabled:opacity-50 text-white font-medium rounded-2xl shadow shrink-0 transition">
+                        ส่ง
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- ==================== ด้านขวา: แผงแท็บข้อมูลและตั้งค่า ==================== -->
+        <aside id="right-drawer" class="fixed inset-y-0 right-0 w-[90vw] max-w-[400px] lg:w-[400px] bg-slate-900 border-l border-slate-800 z-40 transform translate-x-full lg:translate-x-0 lg:static flex flex-col overflow-x-hidden transition-transform duration-200 ease-out">
+            <div class="border-b border-slate-800 p-1.5 flex items-center justify-between gap-1 bg-slate-950/50 shrink-0 min-w-0">
+                <button id="btn-tabs-scroll-left" type="button" title="เลื่อนแท็บไปทางซ้าย" class="hidden sm:flex items-center justify-center w-7 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white text-sm font-bold shrink-0 transition">
+                    ‹
+                </button>
+                <div class="flex overflow-x-auto gap-1 py-1 no-scrollbar flex-1 min-w-0 cursor-grab active:cursor-grabbing" id="right-tabs-nav">
+                    <button type="button" data-tab="tab-character" class="tab-btn active px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap bg-indigo-600 text-white shrink-0">ตัวละคร</button>
+                    <button type="button" data-tab="tab-memory" class="tab-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-white hover:bg-slate-800 shrink-0">ความจำ</button>
+                    <button type="button" data-tab="tab-lorebook" class="tab-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-white hover:bg-slate-800 shrink-0">คลังเรื่อง</button>
+                    <button type="button" data-tab="tab-status" class="tab-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-white hover:bg-slate-800 shrink-0">สถานะ</button>
+                    <button type="button" data-tab="tab-style" class="tab-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-white hover:bg-slate-800 shrink-0">สไตล์</button>
+                    <button type="button" data-tab="tab-myprofile" class="tab-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-white hover:bg-slate-800 shrink-0">โปรไฟล์ฉัน</button>
+                    <button type="button" data-tab="tab-settings" class="tab-btn px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-white hover:bg-slate-800 shrink-0">ตั้งค่า</button>
+                </div>
+                <button id="btn-tabs-scroll-right" type="button" title="เลื่อนแท็บไปทางขวา" class="hidden sm:flex items-center justify-center w-7 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white text-sm font-bold shrink-0 transition">
+                    ›
+                </button>
+                <button id="btn-close-right" type="button" class="lg:hidden p-2 text-slate-400 hover:text-white rounded-lg shrink-0">✕</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-4 min-w-0 overscroll-x-none safe-bottom">
+                
+                <!-- 1. แท็บตัวละคร -->
+                <div id="tab-character" class="tab-pane space-y-4 min-w-0">
+                    <div class="flex flex-col items-center gap-3 p-3 bg-slate-800/50 rounded-2xl border border-slate-800">
+                        <img id="edit-char-avatar-preview" src="https://placehold.co/150x150/1e293b/94a3b8?text=AI" alt="รูปตัวละคร" class="w-24 h-24 rounded-full object-cover border-2 border-indigo-500/50 shadow">
+                        <div class="flex flex-wrap justify-center gap-2">
+                            <label class="px-3.5 py-2 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-xs font-medium rounded-xl cursor-pointer transition">
+                                เปลี่ยนรูป (อัปโหลด)
+                                <input id="edit-char-avatar-file" type="file" accept="image/*" class="hidden">
+                            </label>
+                            <button id="btn-char-avatar-url" type="button" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-medium rounded-xl border border-slate-700 transition">ใส่ลิงก์รูป</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">ชื่อตัวละคร</label>
+                        <input id="edit-char-name" type="text" placeholder="เช่น เซเวียร์, ลูน่า..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">คำโปรย (แสดงใต้ชื่อในหน้าแชท)</label>
+                        <input id="edit-char-tagline" type="text" placeholder="เช่น รัชทายาทที่ปฏิเสธเจ้าสาวทุกคน..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">บุคลิกและประวัติ</label>
+                        <textarea id="edit-char-persona" rows="5" placeholder="ระบุอายุ บทบาท นิสัย เป้าหมาย ความกลัว ข้อเสีย และเบื้องหลังของตัวละคร..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none leading-relaxed"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">ฉากและสถานการณ์ (ใช้ {{user}} แทนชื่อคุณ และ {{char}} แทนชื่อตัวละคร)</label>
+                        <textarea id="edit-char-scenario" rows="4" placeholder="อธิบายโลก กฎเกณฑ์ของเรื่อง และสถานการณ์เริ่มต้นระหว่าง {{char}} กับ {{user}}..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none leading-relaxed"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">การพูด สรรพนาม คำเรียก</label>
+                        <textarea id="edit-char-speech" rows="3" placeholder='เช่น แทนตัว "ข้า" เรียก {{user}} ว่า "คุณหญิง" ประโยคสั้น ตรง ไม่อธิบายเกินจำเป็น...' class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none leading-relaxed"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">ข้อความทักทายแรก (ใช้ตอนเริ่มแชทใหม่ รองรับ {{user}} และ {{char}})</label>
+                        <textarea id="edit-char-greeting" rows="4" placeholder="ข้อความเปิดฉากเมื่อกดเริ่มด้วยข้อความทักทาย..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none leading-relaxed"></textarea>
+                    </div>
+
+                    <!-- ตั้งค่ากล่องฉาก -->
+                    <div class="p-3 bg-slate-800/50 border border-slate-700/80 rounded-2xl space-y-3 min-w-0">
+                        <div class="flex items-center justify-between gap-2 min-w-0">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-display font-semibold text-indigo-300 truncate">🎬 กล่องฉาก (บนสุดของคำตอบ)</p>
+                                <p class="text-[11px] text-slate-400 truncate">แสดงวัน เวลา สถานที่ บรรยากาศ</p>
+                            </div>
+                            <button id="toggle-scene-box" type="button" role="switch" aria-checked="true" class="w-12 h-7 rounded-full bg-indigo-600 p-1 transition-colors flex items-center shrink-0">
+                                <span id="toggle-scene-box-knob" class="w-5 h-5 rounded-full bg-white shadow transform translate-x-5 transition-transform"></span>
+                            </button>
+                        </div>
+
+                        <div id="scene-settings-body" class="space-y-3 pt-1">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1">ยุคหรือโลกของเรื่อง (ตั้งครั้งเดียว)</label>
+                                <input id="edit-scene-world" type="text" placeholder="เช่น ยุคปัจจุบัน, ไซเบอร์พังก์ 2099, อาณาจักรเวทมนตร์..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:border-indigo-500 focus:outline-none">
+                            </div>
+
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-medium text-slate-400">ช่องข้อมูลในกล่องฉาก</span>
+                                    <button id="btn-add-scene-field" type="button" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 rounded-lg text-[11px] font-medium transition">+ เพิ่มช่อง</button>
+                                </div>
+                                <div id="scene-fields-editor" class="space-y-2"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- การกำกับเรื่อง -->
+                    <div class="p-3 bg-slate-800/50 border border-slate-700/80 rounded-2xl space-y-3.5 min-w-0">
+                        <div class="min-w-0">
+                            <p class="text-sm font-display font-semibold text-amber-300">🎬 การกำกับเรื่อง</p>
+                            <p class="text-[11px] text-slate-400">กำหนดความยาว โทนเรื่อง เฉลยลับหลังฉาก และจังหวะโลกขยับ</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">ความยาวการบรรยาย</label>
+                            <select id="edit-dir-reply-length" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-100 focus:border-amber-500 focus:outline-none">
+                                <option value="short">สั้นกระชับ (~600–900 ตัวอักษร)</option>
+                                <option value="medium" selected>มาตรฐาน (~1,500–2,000 ตัวอักษร)</option>
+                                <option value="long">ยาวละเอียด (~2,500–3,500 ตัวอักษร)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-xs font-medium text-slate-300">แนวและโทน</label>
+                                <span id="dir-genre-count" class="text-[11px] text-slate-400">0 / 600</span>
+                            </div>
+                            <textarea id="edit-dir-genre" rows="3" maxlength="600" placeholder="เช่น ดาร์กแฟนตาซีสืบสวน บรรยากาศกดดัน สมจริง ค่อยเป็นค่อยไป..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:border-amber-500 focus:outline-none leading-relaxed"></textarea>
+                        </div>
+
+                        <div class="p-2.5 bg-slate-900/90 border border-slate-700/80 rounded-xl space-y-2.5 min-w-0">
+                            <div class="flex items-center justify-between gap-2 min-w-0">
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs font-semibold text-amber-200 truncate">🤫 บันทึกผู้กำกับ (ลับ)</p>
+                                    <p class="text-[10px] text-slate-400 truncate">เก็บเฉลยปม ส่งให้ AI แต่ซ่อนจากผู้เล่น</p>
+                                </div>
+                                <button id="btn-toggle-director-spoiler" type="button" class="px-2.5 py-1.5 bg-amber-950/80 hover:bg-amber-900/90 text-amber-300 border border-amber-700/60 rounded-lg text-xs font-medium shrink-0 whitespace-nowrap transition">
+                                    👁️ เปิดดู (สปอยล์)
+                                </button>
+                            </div>
+
+                            <div id="director-notes-wrapper" class="hidden space-y-2 pt-1">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] text-slate-400">เฉลยปมปริศนาและแผนการเบื้องหลัง</span>
+                                    <span id="dir-notes-count" class="text-[11px] text-slate-400">0 / 4,000</span>
+                                </div>
+                                <textarea id="edit-dir-notes" rows="5" maxlength="4000" placeholder="เขียนเฉลยของปมต่างๆ ตัวตนที่แท้จริงของตัวละคร หรือแผนการลับของฝ่ายตรงข้าม..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:border-amber-500 focus:outline-none leading-relaxed"></textarea>
+                                <button id="btn-ai-brainstorm-director" type="button" class="w-full py-2 px-3 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-700/50 rounded-xl text-xs font-medium transition flex items-center justify-center gap-1.5">
+                                    <span>✨ ให้ AI ช่วยคิดเฉลยจากเรื่องที่ผ่านมา</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">โลกขยับ (เหตุการณ์เดินหน้าเองหนึ่งก้าว)</label>
+                            <select id="edit-dir-world-move" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-100 focus:border-amber-500 focus:outline-none">
+                                <option value="0">ปิด</option>
+                                <option value="3">ทุก 3 ตา</option>
+                                <option value="5">ทุก 5 ตา</option>
+                                <option value="10">ทุก 10 ตา</option>
+                            </select>
+                            <p id="dir-world-move-status" class="text-[11px] text-slate-500 mt-1">นับตาเดินเรื่องปัจจุบัน: 0 ตา</p>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 flex flex-col gap-2">
+                        <button id="btn-save-char" type="button" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-medium rounded-xl shadow transition">
+                            💾 บันทึกข้อมูลตัวละคร ฉาก และการกำกับ
+                        </button>
+                        <button id="btn-copy-bot-sheet" type="button" class="w-full py-2.5 bg-emerald-950/75 hover:bg-emerald-900/80 text-emerald-200 border border-emerald-700/60 font-medium text-sm rounded-xl transition">
+                            📋 คัดลอกข้อมูลบอท (พร้อมเผยแพร่)
+                        </button>
+                        <button id="btn-delete-char" type="button" class="w-full py-3 bg-red-950/60 hover:bg-red-900/80 text-red-300 border border-red-800/60 font-medium rounded-xl transition mt-1">
+                            🗑️ ลบตัวละครนี้
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. แท็บความจำ -->
+                <div id="tab-memory" class="tab-pane hidden space-y-4">
+                    <div id="memory-capacity-card" class="p-3 bg-slate-800/70 border border-slate-700/80 rounded-2xl space-y-2">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-display font-semibold text-slate-200">📊 ความจุความจำที่ใช้งาน</span>
+                            <span id="memory-capacity-pct" class="font-semibold text-emerald-300">0%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                            <div id="memory-capacity-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-400">
+                            <span id="memory-capacity-facts-info">ข้อเท็จจริงสำคัญ: 0 / 35 ข้อ</span>
+                            <span id="memory-capacity-layers-info">0 ภาค • 0 บท</span>
+                        </div>
+                        <p id="memory-capacity-warning" class="hidden text-[11px] text-amber-300 bg-amber-950/70 border border-amber-700/60 rounded-lg px-2.5 py-1.5 leading-relaxed">
+                            ⚠️ ความจำเริ่มแน่น แนะนำให้กด "รวมเป็นภาคตอนนี้" หรือย้ายเรื่องที่จบแล้วเข้าคลังก่อนที่บอทจะเริ่มลืม
+                        </p>
+                    </div>
+
+                    <div id="unseen-messages-bar" class="hidden p-3 bg-amber-950/60 border border-amber-700/70 rounded-xl text-xs text-amber-200 flex items-center justify-between gap-2">
+                        <span id="unseen-messages-text" class="font-medium">👁️‍🗨️ ตัวละครมองไม่เห็น 0 ข้อความ</span>
+                    </div>
+
+                    <div class="p-3 bg-slate-800/60 border border-slate-800 rounded-2xl space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium text-slate-200">สรุปบทและย่อภาคอัตโนมัติ</p>
+                                <p class="text-[11px] text-slate-400">สรุปก่อนหลุดระยะอ่าน และย่อทุก 5 บทเป็น 1 ภาค (คง 2 บทล่าสุด)</p>
+                            </div>
+                            <button id="toggle-auto-summarize" type="button" role="switch" aria-checked="true" class="w-12 h-7 rounded-full bg-indigo-600 p-1 transition-colors flex items-center shrink-0">
+                                <span id="toggle-auto-summarize-knob" class="w-5 h-5 rounded-full bg-white shadow transform translate-x-5 transition-transform"></span>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-2 pt-1">
+                            <button id="btn-summarize-now" type="button" class="w-full py-2.5 px-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs font-medium rounded-xl shadow transition flex items-center justify-center gap-1.5">
+                                <span>📝 สรุปเป็นบทตอนนี้</span>
+                            </button>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button id="btn-summarize-all" type="button" class="py-2.5 px-2.5 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-slate-100 text-xs font-medium rounded-xl border border-slate-600 transition flex items-center justify-center gap-1">
+                                    <span>📚 สรุปทั้งหมด</span>
+                                </button>
+                                <button id="btn-compress-arcs-now" type="button" class="py-2.5 px-2.5 bg-violet-950/90 hover:bg-violet-900 text-violet-200 text-xs font-medium rounded-xl border border-violet-700/70 transition flex items-center justify-center gap-1">
+                                    <span>📦 รวมเป็นภาคตอนนี้</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="summarize-all-progress" class="hidden p-2.5 bg-slate-900 rounded-xl border border-slate-700 space-y-2">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span id="summarize-all-status" class="text-indigo-300 font-medium">กำลังเตรียมสรุป...</span>
+                                <button id="btn-stop-summarize-all" type="button" class="px-2.5 py-1 bg-red-900/80 hover:bg-red-800 text-red-200 rounded-lg font-medium">หยุด</button>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="summarize-all-bar" class="h-full bg-indigo-500 transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="font-display font-semibold text-sm text-violet-300">🏛️ เรื่องย่อเป็นภาค (ย่อบทเก่า)</h3>
+                                <p class="text-[11px] text-slate-400">รวบทุก 5 บทเก่าเหลือ 1 ย่อหน้าสั้น ประหยัดความจำ</p>
+                            </div>
+                            <button id="btn-add-arc" type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-violet-300 border border-slate-700 rounded-xl text-xs font-medium transition shrink-0">
+                                + เพิ่มภาค
+                            </button>
+                        </div>
+                        <div id="memory-arcs-list" class="space-y-2.5"></div>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="font-display font-semibold text-sm text-slate-200">📖 บทล่าสุด (คงรายละเอียดเต็ม)</h3>
+                                <p class="text-[11px] text-slate-400">คงบทล่าสุดไว้ 2 บทเต็ม บทที่เก่ากว่าจะถูกย่อเป็นภาค</p>
+                            </div>
+                            <button id="btn-add-chapter" type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 rounded-xl text-xs font-medium transition shrink-0">
+                                + เพิ่มบท
+                            </button>
+                        </div>
+                        <div id="memory-chapters-list" class="space-y-2.5"></div>
+                    </div>
+
+                    <hr class="border-slate-800">
+
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="font-display font-semibold text-sm text-slate-200">🧠 ข้อเท็จจริงสำคัญ (ส่งให้ AI)</h3>
+                                <p class="text-[11px] text-slate-400">จำกัดหมวดละไม่เกิน 6 ข้อ (รวมไม่เกิน 35 ข้อ)</p>
+                            </div>
+                            <button id="btn-add-fact" type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 rounded-xl text-xs font-medium transition shrink-0">
+                                + เพิ่มข้อ
+                            </button>
+                        </div>
+                        <div id="memory-facts-container" class="space-y-3"></div>
+                    </div>
+
+                    <div class="p-3 bg-slate-900/70 border border-slate-800 rounded-2xl space-y-2.5">
+                        <button id="btn-toggle-archived-facts" type="button" class="w-full flex items-center justify-between text-left">
+                            <div>
+                                <p class="text-xs font-display font-semibold text-slate-300">🗄️ คลังความจำที่จบแล้ว (<span id="archived-facts-count">0</span>)</p>
+                                <p class="text-[10px] text-slate-500">ปมที่คลี่แล้ว / เรื่องที่จบแล้ว (พับเก็บไว้ ไม่กินโควตา AI)</p>
+                            </div>
+                            <span id="archived-facts-chevron" class="text-xs text-slate-400">▼ เปิดดู</span>
+                        </button>
+                        <div id="archived-facts-list" class="hidden space-y-2 pt-1"></div>
+                    </div>
+                </div>
+
+                <!-- 2.5 แท็บคลังเรื่อง -->
+                <div id="tab-lorebook" class="tab-pane hidden space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-display font-semibold text-sm text-slate-200">📚 คลังเรื่อง (World Info)</h3>
+                            <p class="text-[11px] text-slate-400">แนบอัตโนมัติเมื่อเจอคีย์เวิร์ด (รวมไม่เกิน 6,000 ตัวอักษร)</p>
+                        </div>
+                        <button id="btn-add-lorebook" type="button" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs font-medium rounded-xl shadow shrink-0 transition">
+                            + เพิ่มรายการ
+                        </button>
+                    </div>
+
+                    <div class="relative">
+                        <input id="lorebook-search" type="text" placeholder="🔍 ค้นหาชื่อ คีย์เวิร์ด หรือเนื้อหา..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 placeholder-slate-400 focus:border-indigo-500 focus:outline-none">
+                    </div>
+
+                    <div id="lorebook-quota-bar" class="p-2.5 bg-slate-800/60 border border-slate-800 rounded-xl text-[11px] text-slate-300 flex items-center justify-between gap-2">
+                        <span id="lorebook-quota-text">ส่งรอบล่าสุด: 0 รายการ (0 / 6,000 ตัวอักษร)</span>
+                    </div>
+
+                    <div id="lorebook-list" class="space-y-2.5"></div>
+                </div>
+
+                <!-- 3. แท็บสถานะ -->
+                <div id="tab-status" class="tab-pane hidden space-y-4 min-w-0">
+                    <div class="p-3 bg-slate-800/50 border border-slate-800 rounded-2xl space-y-3 min-w-0">
+                        <div class="flex items-center justify-between gap-2 min-w-0">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-display font-semibold text-indigo-300 truncate">🎭 สถานะตัวละคร</p>
+                                <p class="text-[11px] text-slate-400 truncate">ค่าสถานะ อารมณ์ พลังงาน ของตัวละครหลัก</p>
+                            </div>
+                            <button id="toggle-char-status" type="button" role="switch" aria-checked="true" class="w-12 h-7 rounded-full bg-indigo-600 p-1 transition-colors flex items-center shrink-0">
+                                <span id="toggle-char-status-knob" class="w-5 h-5 rounded-full bg-white shadow transform translate-x-5 transition-transform"></span>
+                            </button>
+                        </div>
+                        <div id="char-status-section" class="space-y-2 min-w-0">
+                            <div id="char-status-list" class="space-y-2 min-w-0"></div>
+                            <button id="btn-add-char-stat" type="button" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 rounded-xl text-xs font-medium transition">
+                                + เพิ่มช่องสถานะตัวละคร
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="p-3 bg-slate-800/50 border border-slate-800 rounded-2xl space-y-3 min-w-0">
+                        <div class="flex items-center justify-between gap-2 min-w-0">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-display font-semibold text-emerald-300 truncate">🧭 สถานะผู้เล่น</p>
+                                <p class="text-[11px] text-slate-400 truncate">พลังกาย เงินตรา อาการบาดเจ็บ ของผู้เล่น</p>
+                            </div>
+                            <button id="toggle-player-status" type="button" role="switch" aria-checked="false" class="w-12 h-7 rounded-full bg-slate-700 p-1 transition-colors flex items-center shrink-0">
+                                <span id="toggle-player-status-knob" class="w-5 h-5 rounded-full bg-white shadow transform transition-transform"></span>
+                            </button>
+                        </div>
+                        <div id="player-status-section" class="space-y-2 hidden min-w-0">
+                            <div id="player-status-list" class="space-y-2 min-w-0"></div>
+                            <button id="btn-add-player-stat" type="button" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 rounded-xl text-xs font-medium transition">
+                                + เพิ่มช่องสถานะผู้เล่น
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="p-3 bg-slate-800/50 border border-slate-800 rounded-2xl space-y-3 min-w-0">
+                        <div class="flex items-center justify-between gap-2 min-w-0">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-display font-semibold text-pink-300 truncate">💗 มาตรวัดใจ</p>
+                                <p class="text-[11px] text-slate-400 truncate">ความรู้สึกของแต่ละคนที่มีต่อผู้เล่น</p>
+                            </div>
+                            <button id="toggle-affection" type="button" role="switch" aria-checked="true" class="w-12 h-7 rounded-full bg-pink-600 p-1 transition-colors flex items-center shrink-0">
+                                <span id="toggle-affection-knob" class="w-5 h-5 rounded-full bg-white shadow transform translate-x-5 transition-transform"></span>
+                            </button>
+                        </div>
+                        <div id="affection-section" class="space-y-3 min-w-0">
+                            <div class="flex items-center justify-between gap-2 bg-slate-900/80 p-2.5 rounded-xl border border-slate-800 min-w-0">
+                                <label class="text-xs text-slate-300 min-w-0 flex-1">เพดานการเปลี่ยนต่อคำตอบ (±)</label>
+                                <input id="affection-max-delta" type="number" min="1" max="100" value="5" class="w-16 shrink-0 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-center text-slate-100 focus:border-pink-500 focus:outline-none">
+                            </div>
+                            <div id="affection-list" class="space-y-2.5 min-w-0"></div>
+                            <button id="btn-add-affection" type="button" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-pink-300 border border-slate-700 rounded-xl text-xs font-medium transition">
+                                + เพิ่มคนในมาตรวัดใจ
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="p-3 bg-slate-800/50 border border-slate-800 rounded-2xl space-y-3 min-w-0">
+                        <div class="flex items-center justify-between gap-2 min-w-0">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-display font-semibold text-amber-300 truncate">👁️ ฉากแทรก "ที่อื่น..."</p>
+                                <p class="text-[11px] text-slate-400 truncate">เล่าเหตุการณ์ลับที่อื่น ผู้อ่านรู้คนเดียว</p>
+                            </div>
+                            <button id="toggle-elsewhere" type="button" role="switch" aria-checked="false" class="w-12 h-7 rounded-full bg-slate-700 p-1 transition-colors flex items-center shrink-0">
+                                <span id="toggle-elsewhere-knob" class="w-5 h-5 rounded-full bg-white shadow transform transition-transform"></span>
+                            </button>
+                        </div>
+                        <div id="elsewhere-section" class="space-y-2 hidden">
+                            <label class="block text-xs text-slate-400">ความถี่ในการแสดงฉากแทรก</label>
+                            <select id="elsewhere-frequency" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-100 focus:border-amber-500 focus:outline-none">
+                                <option value="1">ทุกคำตอบ (ทุก 1 รอบ)</option>
+                                <option value="2">ทุก 2 คำตอบ</option>
+                                <option value="3" selected>ทุก 3 คำตอบ</option>
+                                <option value="5">ทุก 5 คำตอบ</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button id="btn-save-status-config" type="button" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-medium rounded-xl shadow transition">
+                        💾 บันทึกการตั้งค่าและค่าสถานะ
+                    </button>
+                </div>
+
+                <!-- 3.5 แท็บสไตล์และแท็ก -->
+                <div id="tab-style" class="tab-pane hidden space-y-4">
+                    <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-950 border border-slate-800 rounded-2xl">
+                        <button id="subtab-btn-tags" type="button" class="py-2.5 px-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white transition">
+                            🏷️ แท็กในเนื้อเรื่อง
+                        </button>
+                        <button id="subtab-btn-cards" type="button" class="py-2.5 px-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition">
+                            🎨 การ์ดสถานะ
+                        </button>
+                    </div>
+
+                    <div id="style-subpane-tags" class="space-y-3.5">
+                        <div class="p-3 bg-slate-800/50 border border-slate-800 rounded-2xl space-y-2">
+                            <p class="text-xs text-slate-300 leading-relaxed">
+                                AI เขียน <code class="px-1.5 py-0.5 bg-slate-950 text-indigo-300 rounded">&lt;&lt;ชื่อแท็ก|ช่อง1|ช่อง2&gt;&gt;</code> แอปจะแปลงเป็นกล่องตามแม่แบบ เลือกเปิดเฉพาะแท็กที่ต้องการให้ตัวละครนี้ใช้ได้
+                            </p>
+                            <div class="flex flex-wrap gap-2 pt-1">
+                                <button id="btn-create-style-tag" type="button" class="flex-1 py-2.5 px-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs font-medium rounded-xl shadow transition">
+                                    + สร้างแท็กใหม่
+                                </button>
+                                <button id="btn-restore-preset-tags" type="button" class="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium rounded-xl transition">
+                                    ↺ คืนค่าแท็กสำเร็จรูป
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="style-tags-list" class="space-y-2.5"></div>
+                    </div>
+
+                    <div id="style-subpane-cards" class="hidden space-y-4">
+                        <p class="text-xs text-slate-400 leading-relaxed">
+                            เลือกชุดธีมสำเร็จรูป หรือเขียนแม่แบบ HTML / CSS / JS (<code class="text-indigo-300">root</code> = การ์ดนี้, <code class="text-indigo-300">fields</code> = ค่าทั้งหมด) แทนที่กล่องเดิม ใส่ค่าด้วย <code class="text-indigo-300">{{ชื่อช่อง}}</code>
+                        </p>
+
+                        <div id="card-styles-editor-container" class="space-y-4"></div>
+
+                        <button id="btn-save-card-styles" type="button" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-medium rounded-xl shadow transition">
+                            💾 บันทึกสไตล์การ์ดสถานะทั้งหมด
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4. แท็บโปรไฟล์ฉัน -->
+                <div id="tab-myprofile" class="tab-pane hidden space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">ชื่อตัวละครของผู้เล่น</label>
+                        <input id="my-profile-name" type="text" placeholder="เช่น สายไหม, คิน..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">สรรพนาม (เช่น ฉัน/คุณ, ผม/เธอ, ข้า/เจ้า)</label>
+                        <input id="my-profile-pronouns" type="text" placeholder="ฉัน/คุณ" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">คำที่ตัวละครอื่นใช้เรียก</label>
+                        <input id="my-profile-honorific" type="text" placeholder="เช่น คุณหญิง, คุณคิน, นายท่าน..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">คำอธิบายตัวละครของผู้เล่น</label>
+                        <textarea id="my-profile-desc" rows="5" placeholder="รูปลักษณ์ นิสัย ความสามารถ หรือสถานะของผู้เล่นในโลกนี้..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none leading-relaxed"></textarea>
+                    </div>
+
+                    <button id="btn-save-myprofile" type="button" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-medium rounded-xl shadow transition">
+                        💾 บันทึกโปรไฟล์ฉัน
+                    </button>
+                </div>
+
+                <!-- 5. แท็บตั้งค่า -->
+                <div id="tab-settings" class="tab-pane hidden space-y-5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">ความยาวคำตอบของตัวละคร</label>
+                        <select id="set-reply-length" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none">
+                            <option value="short">สั้นกระชับ (~600–900 ตัวอักษร)</option>
+                            <option value="medium" selected>มาตรฐาน (~1,500–2,000 ตัวอักษร)</option>
+                            <option value="long">ยาวละเอียด (~2,500–3,500 ตัวอักษร)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">จำนวนข้อความล่าสุดที่ส่งให้ตัวละครอ่าน</label>
+                        <select id="set-history-limit" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none">
+                            <option value="10">10 ข้อความล่าสุด</option>
+                            <option value="20" selected>20 ข้อความล่าสุด</option>
+                            <option value="40">40 ข้อความล่าสุด</option>
+                        </select>
+                        <p class="text-[11px] text-slate-500 mt-1">ระบบจะควบคุมขนาดรวมไม่ให้เกิน 150,000 ไบต์ UTF-8 อัตโนมัติ</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">รุ่นโมเดล AI (สลับอัตโนมัติหากติด 403/404)</label>
+                        <select id="set-ai-model" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none">
+                            <option value="gemini-2.5-flash" selected>gemini-2.5-flash (แนะนำ เสถียรและเร็ว)</option>
+                            <option value="gemini-2.5-flash-preview-09-2025">gemini-2.5-flash-preview-09-2025</option>
+                            <option value="gemini-2.5-pro">gemini-2.5-pro (บรรยายละเอียด)</option>
+                            <option value="gemini-2.0-flash">gemini-2.0-flash (รุ่นสำรอง)</option>
+                            <option value="gemini-3-flash-preview">gemini-3-flash-preview (พรีวิว)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Gemini API Key ส่วนตัว (จำเป็นสำหรับแชท)</label>
+                        <input id="set-custom-api-key" type="password" autocomplete="off" placeholder="วางคีย์ AIza... จาก Google AI Studio" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 placeholder-slate-500 focus:border-indigo-500 focus:outline-none">
+                        <p class="text-[11px] text-slate-500 mt-1">รับคีย์ฟรีได้ที่ <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-indigo-400 underline">aistudio.google.com/apikey</a></p>
+                    </div>
+
+                    <button id="btn-save-settings" type="button" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-medium rounded-xl shadow transition">
+                        💾 บันทึกการตั้งค่า
+                    </button>
+
+                    <!-- การ์ดซิงก์คลาวด์ Firebase -->
+                    <div class="p-3.5 bg-slate-800/60 border border-slate-700/80 rounded-2xl space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-xs font-display font-semibold text-indigo-300">☁️ ซิงก์มือถือ ↔ คอม (Firebase)</p>
+                        </div>
+                        <p id="cloud-sync-status" class="text-xs font-semibold text-slate-200">💾 เก็บในเครื่อง (IndexedDB)</p>
+                        <p id="cloud-sync-email" class="text-[11px] text-slate-400 leading-relaxed">ยังไม่ได้ตั้งค่า Firebase — เล่นบนเครื่องนี้ได้เลย หรือกดตั้งค่าเพื่อซิงก์ข้ามอุปกรณ์</p>
+                        <div class="flex flex-col gap-2 pt-1">
+                            <button id="btn-google-signin" type="button" class="hidden w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-xl transition">
+                                🔐 เข้าสู่ระบบด้วย Google
+                            </button>
+                            <button id="btn-google-signout" type="button" class="hidden w-full py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium rounded-xl transition">
+                                ออกจากระบบ Google
+                            </button>
+                            <button id="btn-config-firebase" type="button" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-indigo-200 border border-slate-700 text-xs font-medium rounded-xl transition">
+                                ⚙️ ตั้งค่า Firebase Cloud Sync
+                            </button>
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-800">
+
+                    <div class="space-y-2.5">
+                        <p class="text-xs font-medium text-slate-400">จัดการบทสนทนาและข้อมูลสำรอง</p>
+                        <button id="btn-copy-all-chat" type="button" class="w-full py-3 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 border border-slate-700 font-medium rounded-xl transition">
+                            📋 คัดลอกบทสนทนาทั้งหมด
+                        </button>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btn-copy-backup-text" type="button" class="py-2.5 px-3 bg-indigo-950/70 hover:bg-indigo-900/80 text-xs text-indigo-200 border border-indigo-700/60 rounded-xl transition">
+                                📄 คัดลอกโค้ดสำรอง
+                            </button>
+                            <button id="btn-paste-restore-text" type="button" class="py-2.5 px-3 bg-emerald-950/70 hover:bg-emerald-900/80 text-xs text-emerald-200 border border-emerald-700/60 rounded-xl transition">
+                                📥 วางโค้ดกู้คืน
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btn-export-backup" type="button" class="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700 rounded-xl transition">
+                                ⬇️ ส่งออกไฟล์สำรอง
+                            </button>
+                            <label class="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700 rounded-xl transition text-center cursor-pointer">
+                                ⬆️ นำเข้าไฟล์สำรอง
+                                <input id="input-import-backup" type="file" accept=".json" class="hidden">
+                            </label>
+                        </div>
+                        <button id="btn-recover-cloud-orphans" type="button" class="w-full py-2.5 px-3 bg-amber-950/75 hover:bg-amber-900/80 text-xs text-amber-200 border border-amber-700/60 font-medium rounded-xl transition">
+                            🔍 สแกนกู้คืนตัวละครและแชทที่ตกค้างในคลาวด์
+                        </button>
+                    </div>
+
+                    <div class="p-3 bg-slate-950/80 border border-slate-800 rounded-xl text-[11px] text-slate-400 space-y-1">
+                        <p id="debug-model-info"><strong class="text-slate-300">โมเดล AI:</strong> gemini-2.5-flash</p>
+                        <p id="debug-storage-info"><strong class="text-slate-300">ที่เก็บข้อมูลหลัก:</strong> IndexedDB ในเครื่อง</p>
+                        <p id="debug-auth-info"><strong class="text-slate-300">สถานะบัญชี:</strong> กำลังตรวจสอบ...</p>
+                        <p id="debug-oldest-msg-info"><strong class="text-slate-300">ข้อความเก่าสุดที่ส่งล่าสุด:</strong> -</p>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+    </div>
+
+    <!-- Modal ยืนยันและแก้ไขข้อมูลทั่วไป -->
+    <div id="custom-modal" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4 backdrop-blur-xs">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto">
+            <h3 id="modal-title" class="font-display font-semibold text-lg text-slate-100">หัวข้อ</h3>
+            <p id="modal-desc" class="text-sm text-slate-300 hidden whitespace-pre-line"></p>
+            <div id="modal-select-wrap" class="hidden space-y-1">
+                <label id="modal-select-label" class="block text-xs text-slate-400">เลือกหมวดหมู่</label>
+                <select id="modal-select" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-slate-100 focus:border-indigo-500 focus:outline-none"></select>
+            </div>
+            <input id="modal-input" type="text" class="hidden w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-slate-100 focus:border-indigo-500 focus:outline-none">
+            <textarea id="modal-textarea" rows="5" class="hidden w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-slate-100 focus:border-indigo-500 focus:outline-none leading-relaxed"></textarea>
+            <div id="modal-range-wrap" class="hidden grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">เริ่มข้อความที่ (#)</label>
+                    <input id="modal-range-start" type="number" min="1" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">ถึงข้อความที่ (#)</label>
+                    <input id="modal-range-end" type="number" min="1" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none">
+                </div>
+            </div>
+            <div id="modal-dynamic-body" class="hidden space-y-2.5"></div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button id="modal-btn-cancel" type="button" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-medium transition">ยกเลิก</button>
+                <button id="modal-btn-confirm" type="button" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-medium transition">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal จัดการห้องแชทของตัวละคร -->
+    <div id="sessions-modal" class="fixed inset-0 bg-black/80 z-50 hidden items-center justify-center p-3 sm:p-4 backdrop-blur-xs">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-4 sm:p-5 shadow-2xl space-y-3.5 max-h-[88dvh] flex flex-col">
+            <div class="flex items-center justify-between gap-2 shrink-0">
+                <div class="min-w-0">
+                    <h3 class="font-display font-semibold text-base sm:text-lg text-slate-100 truncate">💬 ห้องแชทของ <span id="sessions-modal-char-name" class="text-indigo-300">-</span></h3>
+                    <p class="text-[11px] text-slate-400">เริ่มเนื้อเรื่องใหม่ได้ตลอด แชทเดิมและความจำเดิมยังอยู่ครบ</p>
+                </div>
+                <button id="btn-close-sessions-modal" type="button" class="p-2 text-slate-400 hover:text-white rounded-lg shrink-0">✕</button>
+            </div>
+
+            <button id="btn-new-session-modal" type="button" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-medium text-sm rounded-xl shadow transition flex items-center justify-center gap-2 shrink-0">
+                <span>✨ + เริ่มแชทใหม่ (เก็บแชทเดิมไว้)</span>
+            </button>
+
+            <div id="sessions-modal-list" class="flex-1 overflow-y-auto space-y-2 pr-0.5"></div>
+        </div>
+    </div>
+
+    <!-- Modal สร้าง/แก้ไขแท็กในคลังแท็ก -->
+    <div id="tag-editor-modal" class="fixed inset-0 bg-black/80 z-50 hidden items-center justify-center p-3 sm:p-4 backdrop-blur-xs">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-4 sm:p-5 shadow-2xl space-y-3.5 max-h-[92dvh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h3 id="tag-modal-title" class="font-display font-semibold text-base sm:text-lg text-slate-100">สร้างแท็กใหม่</h3>
+                <button id="tag-modal-close-x" type="button" class="p-2 text-slate-400 hover:text-white rounded-lg">✕</button>
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-slate-400 mb-1">ชื่อแท็ก (ใช้เขียนใน &lt;&lt;ชื่อแท็ก|ช่อง1|ช่อง2&gt;&gt;)</label>
+                <input id="tag-edit-name" type="text" placeholder="เช่น ข้อความโทรศัพท์, ประกาศ, ใบปลิว..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-slate-100 focus:border-indigo-500 focus:outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-slate-400 mb-1">คำอธิบายให้ AI (ส่งให้ AI เฉพาะเมื่อเปิดใช้แท็กนี้)</label>
+                <textarea id="tag-edit-ai-desc" rows="2" placeholder="อธิบายจังหวะที่ใช้และตัวอย่างรูปแบบ เช่น ใช้เมื่อมีข้อความเข้ามือถือ: <<ข้อความโทรศัพท์|ผู้ส่ง|เวลา|ข้อความ>>" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:border-indigo-500 focus:outline-none leading-relaxed"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-slate-400 mb-1">HTML (ใช้ <code class="text-indigo-300">{{1}}</code>, <code class="text-indigo-300">{{2}}</code>, <code class="text-indigo-300">{{3}}</code> แทนช่องข้อมูล)</label>
+                <textarea id="tag-edit-html" rows="4" placeholder='<div class="my-box"><b>{{1}}</b><p>{{2}}</p></div>' class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-mono text-sm focus:border-indigo-500 focus:outline-none leading-relaxed"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-slate-400 mb-1">CSS (มีผลเฉพาะแท็กนี้ ไม่กระทบส่วนอื่นของแอป)</label>
+                <textarea id="tag-edit-css" rows="4" placeholder='.my-box { background: #1e293b; border: 1px solid #6366f1; padding: 12px; border-radius: 12px; }' class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-mono text-sm focus:border-indigo-500 focus:outline-none leading-relaxed"></textarea>
+            </div>
+
+            <div class="p-3 bg-slate-800/50 border border-slate-700/80 rounded-xl space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-200">⚙️ เปิดใช้งาน JavaScript (JS)</p>
+                        <p class="text-[11px] text-slate-400">ค่าเริ่มต้นปิด — เปิดเฉพาะเมื่อต้องการลูกเล่นโต้ตอบในแท็ก</p>
+                    </div>
+                    <button id="tag-edit-js-toggle" type="button" role="switch" aria-checked="false" class="w-12 h-7 rounded-full bg-slate-700 p-1 transition-colors flex items-center shrink-0">
+                        <span id="tag-edit-js-knob" class="w-5 h-5 rounded-full bg-white shadow transform transition-transform"></span>
+                    </button>
+                </div>
+                <div id="tag-edit-js-wrapper" class="hidden space-y-1">
+                    <label class="block text-[11px] text-slate-400">โค้ด JS (ตัวแปรที่ใช้ได้: <code class="text-amber-300">el</code> = กล่องแท็ก, <code class="text-amber-300">params</code> = ค่าแต่ละช่อง)</label>
+                    <textarea id="tag-edit-js" rows="3" placeholder="// เช่น el.addEventListener('click', () => el.classList.toggle('open'));" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-mono text-sm focus:border-amber-500 focus:outline-none leading-relaxed"></textarea>
+                </div>
+            </div>
+
+            <div class="p-3 bg-slate-950/90 border border-slate-800 rounded-xl space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium text-slate-300">ตัวอย่างข้อมูลทดสอบ (คั่นด้วย | )</span>
+                    <button id="btn-tag-modal-preview" type="button" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium rounded-lg transition">
+                        👁️ ดูตัวอย่าง
+                    </button>
+                </div>
+                <input id="tag-preview-sample-args" type="text" value="ลูน่า|22:45 น.|คืนนี้เจอกันที่ท่าเรือเดิม อย่าให้ใครสะกดรอยตามมา" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-sm focus:outline-none">
+                <div id="tag-modal-preview-box" class="pt-1 select-text"></div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-1">
+                <button id="tag-modal-btn-cancel" type="button" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-medium transition">ยกเลิก</button>
+                <button id="tag-modal-btn-save" type="button" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-medium transition">บันทึกแท็ก</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast แจ้งเตือนสั้นๆ -->
+    <div id="toast-box" class="fixed bottom-20 left-1/2 transform -translate-x-1/2 bg-slate-800 border border-slate-600 text-slate-100 px-4 py-2.5 rounded-full shadow-xl text-sm z-50 hidden transition-opacity"></div>
+
+    <!-- สคริปต์หลักแบบ ES Module -->
+    <script type="module" src="./js/app.js"></script>
+</body>
+</html>
