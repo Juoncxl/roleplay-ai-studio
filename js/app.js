@@ -981,6 +981,7 @@ function renderChatMessages(scrollToBottom = false) {
     container.innerHTML = msgs.map((m, idx) => {
         const msgNum = idx + 1;
         if (m.role === 'user') {
+            const isLastUser = idx === msgs.length - 1 && !state.isGenerating;
             return `<div class="max-w-3xl mx-auto flex flex-col items-end space-y-1">
                 <div class="flex items-center gap-1.5 text-[11px] text-slate-400 px-1">
                     <span>#${msgNum}</span>
@@ -990,6 +991,7 @@ function renderChatMessages(scrollToBottom = false) {
                     ${formatRoleplayText(m.content, false)}
                 </div>
                 <div class="flex items-center gap-1.5 px-1">
+                    ${isLastUser ? `<button type="button" id="btn-retry-user-last" class="px-2.5 py-1 bg-indigo-950/90 hover:bg-indigo-900 text-indigo-200 rounded-lg text-[11px] border border-indigo-700/60 font-medium transition">🔄 ให้ AI ตอบใหม่</button>` : ''}
                     <button type="button" data-msg-edit="${m.id}" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-lg text-[11px] border border-slate-800 transition">แก้ไข</button>
                     <button type="button" data-msg-del="${m.id}" class="px-2 py-1 bg-slate-900 hover:bg-red-950 text-slate-400 hover:text-red-300 rounded-lg text-[11px] border border-slate-800 transition">ลบ</button>
                 </div>
@@ -1085,6 +1087,18 @@ function bindChatMessageEvents() {
             showToast('🗑️ ลบข้อความแล้ว');
         };
     });
+
+    const retryUserBtn = document.getElementById('btn-retry-user-last');
+    if (retryUserBtn) {
+        retryUserBtn.onclick = async () => {
+            if (state.isGenerating) return;
+            const lastUser = chatObj.messages[chatObj.messages.length - 1];
+            await generateAssistantReply({
+                isContinueMode: !lastUser || lastUser.role !== 'user',
+                userPromptHint: lastUser?.content || ''
+            });
+        };
+    }
 
     const regenBtn = document.getElementById('btn-regenerate-last');
     if (regenBtn) {
@@ -1740,9 +1754,11 @@ function renderCloudSyncUI() {
     const btnSignOut = document.getElementById('btn-google-signout');
     const debugAuth = document.getElementById('debug-auth-info');
     const debugStorage = document.getElementById('debug-storage-info');
+    const emptyCloudBtn = document.getElementById('btn-empty-cloud-sync');
 
     const cfg = getActiveFirebaseConfig();
     const isSignedIn = Boolean(state.user);
+    if (emptyCloudBtn) emptyCloudBtn.classList.toggle('hidden', isSignedIn);
 
     if (isSignedIn) {
         const email = state.user.email || state.user.uid.slice(0, 10);
@@ -2057,6 +2073,18 @@ function bindAllEvents() {
     };
 
     document.getElementById('btn-close-error').onclick = hideErrorBanner;
+    document.getElementById('btn-retry-last').onclick = async () => {
+        const char = getActiveCharacter();
+        if (!char || state.isGenerating) return;
+        const chatObj = state.chatsByChar[char.id];
+        const lastMsg = chatObj?.messages?.[chatObj.messages.length - 1];
+        await generateAssistantReply({
+            isContinueMode: !lastMsg || lastMsg.role !== 'user',
+            userPromptHint: lastMsg?.role === 'user' ? lastMsg.content : ''
+        });
+    };
+    document.getElementById('btn-pwa-reload').onclick = () => window.location.reload();
+    document.getElementById('btn-empty-cloud-sync').onclick = handleSignInClick;
 
     // เริ่มด้วยข้อความทักทาย
     document.getElementById('btn-start-greeting').onclick = async () => {
