@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0f172a">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="RP Studio">
     <title>Roleplay AI Studio</title>
     <link rel="manifest" href="./manifest.json">
@@ -35,7 +35,8 @@
 <body class="h-full w-full overflow-hidden flex flex-col bg-slate-950 text-slate-100 select-none sm:select-auto">
 
     <!-- แถบหัวข้อด้านบน (Mobile & Desktop) -->
-    <header class="h-14 bg-slate-900 border-b border-slate-800 px-3 flex items-center justify-between gap-2 shrink-0 z-20 safe-top">
+    <header class="bg-slate-900 border-b border-slate-800 shrink-0 z-20 safe-top">
+        <div class="h-14 px-3 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0 flex-1">
             <!-- ปุ่มเปิดลิ้นชักซ้าย (ตัวละคร) บนมือถือ -->
             <button id="btn-open-left" type="button" class="lg:hidden px-3 py-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 rounded-xl text-sm font-medium text-indigo-300 flex items-center gap-1.5 shrink-0 transition">
@@ -63,6 +64,7 @@
                 <span>⚙️ โปรไฟล์</span>
             </button>
         </div>
+        </div>
     </header>
 
     <!-- พื้นที่ทำงานหลัก 3 คอลัมน์ -->
@@ -73,9 +75,11 @@
 
         <!-- ==================== ด้านซ้าย: รายชื่อตัวละคร ==================== -->
         <aside id="left-drawer" class="fixed inset-y-0 left-0 w-[85vw] max-w-[300px] lg:w-72 bg-slate-900 border-r border-slate-800 z-40 transform -translate-x-full lg:translate-x-0 lg:static flex flex-col overflow-x-hidden transition-transform duration-200 ease-out">
-            <div class="p-3 border-b border-slate-800 flex items-center justify-between shrink-0">
-                <span class="font-display font-semibold text-slate-200">รายชื่อตัวละคร</span>
-                <button id="btn-close-left" type="button" class="lg:hidden p-2 text-slate-400 hover:text-white rounded-lg">✕</button>
+            <div class="safe-top border-b border-slate-800 shrink-0">
+                <div class="p-3 flex items-center justify-between">
+                    <span class="font-display font-semibold text-slate-200">รายชื่อตัวละคร</span>
+                    <button id="btn-close-left" type="button" class="lg:hidden p-2 text-slate-400 hover:text-white rounded-lg">✕</button>
+                </div>
             </div>
             
             <div class="p-3">
@@ -110,7 +114,10 @@
                     <p id="error-banner-title" class="font-semibold text-red-300">เกิดข้อผิดพลาดในการเชื่อมต่อ AI</p>
                     <p id="error-banner-msg" class="text-xs mt-1 break-words font-mono"></p>
                 </div>
-                <button id="btn-close-error" type="button" class="px-2.5 py-1 bg-red-900 hover:bg-red-800 rounded-lg text-xs shrink-0">ปิด</button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="btn-retry-last" type="button" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium shrink-0">🔄 ลองใหม่</button>
+                    <button id="btn-close-error" type="button" class="px-2.5 py-1 bg-red-900 hover:bg-red-800 rounded-lg text-xs shrink-0">ปิด</button>
+                </div>
             </div>
 
             <!-- แถบสถานะข้อมูล Context และแถบวัดความจุความจำด้านบน -->
@@ -124,7 +131,8 @@
                         <span id="header-mem-gauge-text" class="text-[10px] font-medium text-emerald-300">0%</span>
                     </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="btn-pwa-reload" type="button" title="รีโหลดหน้าเว็บ" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-300 border border-slate-700 rounded-lg text-[11px] font-medium shrink-0 transition">↻</button>
                     <button id="btn-open-sessions" type="button" title="สลับห้องแชทหรือเริ่มแชทใหม่" class="px-2.5 py-1 bg-indigo-950/90 hover:bg-indigo-900 active:bg-indigo-800 text-indigo-200 border border-indigo-700/70 rounded-lg text-[11px] font-medium flex items-center gap-1.5 transition">
                         <span>💬 ห้องแชท</span>
                         <span id="header-session-badge" class="px-1.5 py-0.2 bg-indigo-600 text-white rounded-full text-[10px] leading-tight">1</span>
@@ -145,6 +153,9 @@
                 <p class="text-slate-500 text-sm mb-4">คุณสามารถพิมพ์เริ่มเรื่องเอง หรือให้ตัวละครเริ่มทักทายก่อนก็ได้</p>
                 <button id="btn-start-greeting" type="button" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-medium rounded-xl shadow transition">
                     ✨ เริ่มด้วยข้อความทักทาย
+                </button>
+                <button id="btn-empty-cloud-sync" type="button" class="mt-2.5 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 text-xs font-medium rounded-xl transition">
+                    ☁️ เชื่อมต่อคลาวด์ / ล็อกอิน Google
                 </button>
             </div>
 
@@ -187,7 +198,8 @@
 
         <!-- ==================== ด้านขวา: แผงแท็บข้อมูลและตั้งค่า ==================== -->
         <aside id="right-drawer" class="fixed inset-y-0 right-0 w-[90vw] max-w-[400px] lg:w-[400px] bg-slate-900 border-l border-slate-800 z-40 transform translate-x-full lg:translate-x-0 lg:static flex flex-col overflow-x-hidden transition-transform duration-200 ease-out">
-            <div class="border-b border-slate-800 p-1.5 flex items-center justify-between gap-1 bg-slate-950/50 shrink-0 min-w-0">
+            <div class="safe-top border-b border-slate-800 bg-slate-950/50 shrink-0 min-w-0">
+                <div class="p-1.5 flex items-center justify-between gap-1 min-w-0">
                 <button id="btn-tabs-scroll-left" type="button" title="เลื่อนแท็บไปทางซ้าย" class="hidden sm:flex items-center justify-center w-7 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white text-sm font-bold shrink-0 transition">
                     ‹
                 </button>
@@ -204,6 +216,7 @@
                     ›
                 </button>
                 <button id="btn-close-right" type="button" class="lg:hidden p-2 text-slate-400 hover:text-white rounded-lg shrink-0">✕</button>
+                </div>
             </div>
 
             <div class="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-4 min-w-0 overscroll-x-none safe-bottom">
@@ -665,11 +678,12 @@
                     <div>
                         <label class="block text-xs font-medium text-slate-400 mb-1">รุ่นโมเดล AI (สลับอัตโนมัติหากติด 403/404)</label>
                         <select id="set-ai-model" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-100 focus:border-indigo-500 focus:outline-none">
-                            <option value="gemini-2.5-flash" selected>gemini-2.5-flash (แนะนำ เสถียรและเร็ว)</option>
-                            <option value="gemini-2.5-flash-preview-09-2025">gemini-2.5-flash-preview-09-2025</option>
-                            <option value="gemini-2.5-pro">gemini-2.5-pro (บรรยายละเอียด)</option>
-                            <option value="gemini-2.0-flash">gemini-2.0-flash (รุ่นสำรอง)</option>
-                            <option value="gemini-3-flash-preview">gemini-3-flash-preview (พรีวิว)</option>
+                            <option value="gemini-helium" selected>gemini-helium (แนะนำ — ฉลาด เร็ว โควตาฟรีดี)</option>
+                            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (เร็วสุด ประหยัดโควตาที่สุด)</option>
+                            <option value="gemini-3.8-flash">gemini-3.8-flash (รุ่นแฟลชสำรอง)</option>
+                            <option value="gemini-4-hydrogen">gemini-4-hydrogen (รุ่นทั่วไปสำรอง)</option>
+                            <option value="gemini-4-neon">gemini-4-neon (บรรยายละเอียด — Paid Tier)</option>
+                            <option value="gemini-4-carbon">gemini-4-carbon (คิดลึกซึ้งสุด — Paid Tier)</option>
                         </select>
                     </div>
 
@@ -733,7 +747,7 @@
                     </div>
 
                     <div class="p-3 bg-slate-950/80 border border-slate-800 rounded-xl text-[11px] text-slate-400 space-y-1">
-                        <p id="debug-model-info"><strong class="text-slate-300">โมเดล AI:</strong> gemini-2.5-flash</p>
+                        <p id="debug-model-info"><strong class="text-slate-300">โมเดล AI:</strong> gemini-helium</p>
                         <p id="debug-storage-info"><strong class="text-slate-300">ที่เก็บข้อมูลหลัก:</strong> IndexedDB ในเครื่อง</p>
                         <p id="debug-auth-info"><strong class="text-slate-300">สถานะบัญชี:</strong> กำลังตรวจสอบ...</p>
                         <p id="debug-oldest-msg-info"><strong class="text-slate-300">ข้อความเก่าสุดที่ส่งล่าสุด:</strong> -</p>
