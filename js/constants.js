@@ -1,10 +1,18 @@
-export const DEFAULT_MODEL_NAME = "gemini-2.5-flash";
+export const DEFAULT_MODEL_NAME = "gemini-helium";
 export const FALLBACK_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-preview-09-2025",
-    "gemini-2.0-flash",
-    "gemini-3-flash-preview"
+    "gemini-helium",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash"
 ];
+
+export const DEPRECATED_MODEL_MAP = {
+    'gemini-2.0-flash': 'gemini-helium',
+    'gemini-2.0-flash-lite': 'gemini-3.5-flash-lite',
+    'gemini-2.5-flash': 'gemini-helium',
+    'gemini-2.5-flash-preview-09-2025': 'gemini-helium',
+    'gemini-2.5-pro': 'gemini-3.8-flash',
+    'gemini-3-flash-preview': 'gemini-helium'
+};
 
 export const CHUNK_SIZE = 50; // แบ่งแชทเป็นช่วง ช่วงละไม่เกิน 50 ข้อความ
 export const MAX_UTF8_BYTES = 150000; // ห้ามเกิน 150,000 ไบต์ UTF-8
