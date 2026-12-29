@@ -1,4 +1,8 @@
 /* ป้องกันการซูมอัตโนมัติบน iPhone และบังคับขนาดตัวอักษร >= 16px ในช่องกรอก */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
 input, textarea, select {
     font-size: 16px !important;
     max-width: 100%;
