@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL_NAME, FALLBACK_MODELS, MAX_LOREBOOK_CHARS } from './constants.js';
+import { DEFAULT_MODEL_NAME, FALLBACK_MODELS, DEPRECATED_MODEL_MAP, MAX_LOREBOOK_CHARS } from './constants.js';
 import { state, getDefaultStatusConfig, createInitialStatusSnapshot } from './state.js';
 import { generateId, extractJsonFromText, replacePlaceholders, showToast } from './utils.js';
 
@@ -77,13 +77,24 @@ export function matchLorebookEntries(charId, userInputText) {
     return sentEntries.join('\n\n');
 }
 
+export function resolveActiveModel(modelName) {
+    const raw = (modelName || DEFAULT_MODEL_NAME).trim() || DEFAULT_MODEL_NAME;
+    return DEPRECATED_MODEL_MAP[raw] || raw;
+}
+
 export async function callGeminiAPI(contents, systemInstructionText, temperature = 0.85, { onModelSwitched = null } = {}) {
     const apiKey = (state.settings?.customApiKey || '').trim();
     if (!apiKey) {
         throw new Error("กรุณาใส่ Gemini API Key ในแท็บ 'ตั้งค่า' ก่อนเริ่มแชท (รับคีย์ฟรีได้ที่ aistudio.google.com)");
     }
 
-    const preferredModel = (state.settings?.aiModel || DEFAULT_MODEL_NAME).trim() || DEFAULT_MODEL_NAME;
+    const rawConfigured = (state.settings?.aiModel || DEFAULT_MODEL_NAME).trim() || DEFAULT_MODEL_NAME;
+    const preferredModel = resolveActiveModel(rawConfigured);
+    if (rawConfigured !== preferredModel) {
+        state.settings.aiModel = preferredModel;
+        if (typeof onModelSwitched === 'function') onModelSwitched(preferredModel);
+    }
+
     const modelsToTry = [preferredModel, ...FALLBACK_MODELS.filter(m => m !== preferredModel)];
 
     const payload = {
@@ -94,17 +105,17 @@ export async function callGeminiAPI(contents, systemInstructionText, temperature
         generationConfig: {
             temperature,
             topP: 0.95,
-            maxOutputTokens: 4096
+            maxOutputTokens: 32768
         }
     };
 
-    let lastError = null;
+    const BLOCKED_FINISH_REASONS = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'RECITATION']);
+    const errors = [];
 
     for (const model of modelsToTry) {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const delays = [1000, 2000];
 
-        for (let attempt = 0; attempt <= delays.length; attempt++) {
+        for (let attempt = 0; attempt <= 1; attempt++) {
             try {
                 const response = await fetch(url, {
                     method: 'POST',
@@ -114,16 +125,28 @@ export async function callGeminiAPI(contents, systemInstructionText, temperature
 
                 if (!response.ok) {
                     const errBody = await response.text();
-                    const errObj = new Error(`HTTP ${response.status} (${model}): ${errBody.slice(0, 220)}`);
-                    if (response.status === 403 || response.status === 404) {
-                        lastError = errObj;
+                    const status = response.status;
+                    const errInfo = { model, status, message: `HTTP ${status} (${model}): ${errBody.slice(0, 220)}` };
+                    errors.push(errInfo);
+
+                    // Non-retryable model-specific errors → try next model immediately
+                    if (status === 403 || status === 404) {
                         break;
                     }
-                    throw errObj;
+                    // Transient errors (429/500/502/503/504) → retry once, then fall back on 429/503
+                    if ((status === 429 || status === 500 || status === 502 || status === 503 || status === 504) && attempt === 0) {
+                        await new Promise(r => setTimeout(r, 1200));
+                        continue;
+                    }
+                    if (status === 429 || status === 503) {
+                        break;
+                    }
+                    throw new Error(errInfo.message);
                 }
 
                 const data = await response.json();
                 const candidate = data?.candidates?.[0];
+                const finishReason = candidate?.finishReason || '';
                 const parts = candidate?.content?.parts || [];
                 const nonThoughtText = parts
                     .filter(p => !p.thought && typeof p.text === 'string')
@@ -138,8 +161,16 @@ export async function callGeminiAPI(contents, systemInstructionText, temperature
                     .trim();
 
                 if (!text) {
-                    const finishReason = candidate?.finishReason || 'ไม่ทราบสาเหตุ';
-                    throw new Error(`AI ไม่ส่งข้อความกลับมา (FinishReason: ${finishReason})`);
+                    const reason = finishReason || 'ไม่ทราบสาเหตุ';
+                    if (BLOCKED_FINISH_REASONS.has(reason)) {
+                        throw Object.assign(
+                            new Error(`ข้อความรอบนี้ถูกตัวกรองความปลอดภัยของ Gemini บล็อก (FinishReason: ${reason}) ลองปรับถ้อยคำให้เบาลงเล็กน้อยแล้วกด 'ลองส่งใหม่' ครับ`),
+                            { noFallback: true }
+                        );
+                    }
+                    const errInfo = { model, status: 0, finishReason: reason, message: `AI ไม่ส่งข้อความกลับมา (FinishReason: ${reason})` };
+                    errors.push(errInfo);
+                    break;
                 }
 
                 if (model !== preferredModel) {
@@ -150,15 +181,23 @@ export async function callGeminiAPI(contents, systemInstructionText, temperature
 
                 return text;
             } catch (err) {
-                lastError = err;
-                if (attempt < delays.length) {
-                    await new Promise(r => setTimeout(r, delays[attempt]));
+                if (err?.noFallback) throw err;
+                const errMsg = err?.message || String(err);
+                errors.push({ model, status: 0, message: errMsg });
+                if (attempt === 0) {
+                    await new Promise(r => setTimeout(r, 1200));
+                    continue;
                 }
             }
         }
     }
 
-    throw lastError || new Error('เชื่อมต่อ Gemini API ไม่สำเร็จ');
+    const has429 = errors.find(e => e.status === 429);
+    if (has429) {
+        throw new Error(`โควตาฟรีของ Gemini API เต็มชั่วคราว (HTTP 429) — ลองรอสัก 1 นาที หรือสลับรุ่นเป็น gemini-3.5-flash-lite ในแท็บ 'ตั้งค่า' แล้วกดลองส่งใหม่ครับ\nรายละเอียด: ${has429.message}`);
+    }
+    const primaryErr = errors[0]?.message || 'เชื่อมต่อ Gemini API ไม่สำเร็จ';
+    throw new Error(primaryErr);
 }
 
 export function buildSystemPromptForChat(char, userInputText, isContinueMode = false) {
