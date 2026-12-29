@@ -18,7 +18,7 @@ import {
     getDocs
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-import { CHUNK_SIZE } from './constants.js';
+import { CHUNK_SIZE, DEPRECATED_MODEL_MAP, DEFAULT_MODEL_NAME } from './constants.js';
 import {
     state,
     createDefaultCardStyles,
@@ -128,7 +128,13 @@ export function applyBackupObjectToState(data) {
         throw new Error('รูปแบบข้อมูลสำรองไม่ถูกต้อง');
     }
     if (data.userProfile) state.userProfile = { ...state.userProfile, ...data.userProfile };
-    if (data.settings) state.settings = { ...state.settings, ...data.settings };
+    if (data.settings) {
+        state.settings = { ...state.settings, ...data.settings };
+        const m = (state.settings.aiModel || '').trim();
+        if (!m || DEPRECATED_MODEL_MAP[m]) {
+            state.settings.aiModel = DEPRECATED_MODEL_MAP[m] || DEFAULT_MODEL_NAME;
+        }
+    }
     if (Array.isArray(data.characters)) state.characters = data.characters;
     if (data.sessionsByChar && typeof data.sessionsByChar === 'object') {
         state.sessionsByChar = data.sessionsByChar;
@@ -456,7 +462,13 @@ export async function loadAllFromFirestore() {
         if (metaExisted) {
             const d = metaSnap.data();
             if (d.userProfile) state.userProfile = { ...state.userProfile, ...d.userProfile };
-            if (d.settings) state.settings = { ...state.settings, ...d.settings };
+            if (d.settings) {
+                state.settings = { ...state.settings, ...d.settings };
+                const m = (state.settings.aiModel || '').trim();
+                if (!m || DEPRECATED_MODEL_MAP[m]) {
+                    state.settings.aiModel = DEPRECATED_MODEL_MAP[m] || DEFAULT_MODEL_NAME;
+                }
+            }
             if (Array.isArray(d.characters)) state.characters = d.characters;
             if (d.activeCharId) state.activeCharId = d.activeCharId;
             if (Array.isArray(d.styleTags) && d.styleTags.length > 0) state.styleTags = d.styleTags;
